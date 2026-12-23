@@ -41,7 +41,9 @@ jobs:
 
   rspec:
     name: Ruby ${{ matrix.ruby }} / PostgreSQL ${{ matrix.postgres }}
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest, which is 26.04 now: its compiler rejects the C in
+    # syck 1.4.1 and statistics2 0.54, so `bundle install` fails.
+    runs-on: ubuntu-24.04
 
     needs: check
     if: needs.check.outputs.skip_rspec == 'false'
