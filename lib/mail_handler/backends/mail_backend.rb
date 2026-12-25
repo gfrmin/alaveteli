@@ -1,4 +1,7 @@
 require 'mail'
+# Defines Mail::AddressContainer, which the patch below refers to. mail 2.9 only
+# loads it with the first address field, so an email without one would fail.
+require 'mail/fields/common_address_field'
 require 'mapi/msg'
 require 'mapi/convert'
 require 'config_helper'
@@ -57,6 +60,9 @@ module MailHandler
       def mail_from_tnef(content)
         main = Mail.new
         tnef_attachments(content).each do |attachment|
+          # The mail gem did this itself before 2.9. Keep doing it, or some text
+          # attachments get a new hexdigest and no longer match the stored ones.
+          attachment[:content] = Mail::Utilities.to_crlf(attachment[:content])
           main.add_file(attachment)
         end
         main.ready_to_send!

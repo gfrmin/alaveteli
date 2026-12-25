@@ -158,6 +158,14 @@ RSpec.describe 'when asked for all the addresses a mail has been sent to' do
     expect(MailHandler.get_all_addresses(mail)).to eq(["request-5555-xxxxxxxx@whatdotheyknow.com"])
   end
 
+  # Run this example on its own to see it matter: once any address field has
+  # been parsed, the mail gem has loaded everything this needs.
+  it 'should return no addresses when there are no address fields' do
+    mail = MailHandler.mail_from_raw_email("Subject: Test\n\nTest\n")
+    expect(mail.to).to be_nil
+    expect(MailHandler.get_all_addresses(mail)).to eq([])
+  end
+
   it 'should not return invalid addresses' do
     mail_data = load_file_fixture('autoresponse-header.email')
     mail_data.gsub!('To: FOI Person <EMAIL_TO>',
@@ -448,6 +456,17 @@ RSpec.describe 'when getting attachment attributes' do
     # This is the size of the TNEF-encoded attachment; currently,
     # we expect the code just to return this without decoding:
     expect(attributes[1][:body].length).to eq(7769)
+  end
+
+  # Stored attachments are found again by hexdigest, so it must not change.
+  it 'should use CRLF in text attachments unpacked from TNEF' do
+    allow(MailHandler).to receive(:tnef_attachments).
+      and_return([{ filename: 'data.csv', content: "a,b\n1,2\n".b }])
+    mail = get_fixture_mail('incoming-request-tnef-only.email')
+    attributes = MailHandler.get_attachment_attributes(mail)
+    csv = attributes.find { |a| a[:filename] == 'data.csv' }
+    expect(csv[:body]).to eq("a,b\r\n1,2\r\n")
+    expect(csv[:hexdigest]).to eq(Digest::MD5.hexdigest("a,b\r\n1,2\r\n"))
   end
 
   it 'should treat a document/pdf attachment as application/pdf' do
